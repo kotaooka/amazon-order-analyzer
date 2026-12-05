@@ -1,6 +1,5 @@
-const VERSION = 'v1.0.3';
+const VERSION = 'v1.1.0';
 const APP_CACHE = `amazon-order-analyzer-${VERSION}`;
-const FONT_CACHE = 'amazon-order-analyzer-fonts';
 
 const ASSETS = [
   './',
@@ -24,7 +23,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k.startsWith('amazon-order-analyzer-') && k !== APP_CACHE && k !== FONT_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('amazon-order-analyzer-') && k !== APP_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -33,23 +32,6 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    event.respondWith(
-      caches.open(FONT_CACHE).then(async c => {
-        const hit = await c.match(req);
-        if (hit) return hit;
-        try {
-          const res = await fetch(req);
-          if (res.ok || res.type === 'opaque') c.put(req, res.clone());
-          return res;
-        } catch (e) {
-          return new Response('', { status: 503 });
-        }
-      })
-    );
-    return;
-  }
 
   if (url.origin !== self.location.origin) return;
 

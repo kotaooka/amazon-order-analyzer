@@ -29,7 +29,7 @@ tests/test.js          検算テスト
 
 - `.gitignore` で `*.zip`・`*.csv` と、Amazon の ZIP を展開したときのフォルダを除外しています。テストのデータは `tests/test.js` の中に書いた架空の値だけです
 - 画面は読み込んだデータを localStorage にも IndexedDB にも保存しません。保存するのは `amazon-order-analyzer-inputs`（期間・タイムゾーン・タブ・明細の並べ方）だけです
-- 外部の JS・解析タグは読み込みません（Google Fonts の CSS と字体だけ）
+- 外部の JS・解析タグ・Web フォントは読み込みません（字体は端末にあるもの）
 
 ## テスト
 
@@ -48,7 +48,7 @@ Node 18 以上（ZIP の deflate の展開に `DecompressionStream` を使うた
 - **カテゴリ**：`DEPT`（部門 → 分類）を先に当て、部門が空なら `WORDS`（商品名の正規表現）を上から順に当てます。部門が Electronics でも、商品名がカメラ・オーディオなら先にそちらに分けます
 - **プライム会費**：`PRIME`（月額・年間の会費と時点）。会費が変わったらここと解説・README を直します
 - **入力の保存**：localStorage のキー `amazon-order-analyzer-inputs`。読み書きはすべて try/catch で囲み、保存できない環境でも動きます
-- **テーマ**：QC Workbench の全ツールで共通のキー `qc-workbench-theme`
+- **テーマ**：localStorage のキー `amazon-order-analyzer-theme`
 
 ## ツールの使い方
 
@@ -58,14 +58,12 @@ Node 18 以上（ZIP の deflate の展開に `DecompressionStream` を使うた
 
 ```
 pip install playwright && python -m playwright install chromium
-npm pack @fontsource/biz-udpgothic @fontsource/ibm-plex-mono  → 展開したフォルダを FONT_DIR に置く
 python -m http.server 8765   （リポジトリのルートで起動しておく）
-python tools/screenshots.py [FONT_DIR]
+python tools/screenshots.py
 ```
 
-- あわせて SNS 共有用の og.png（1200×630、地の色 #1d5c96）をリポジトリのルートに作る
+- あわせて SNS 共有用の og.png（1200×630、地の色 #232f3e）をリポジトリのルートに作る
 - 画面に出すのは「例を入れる」の架空のデータだけ。自分の注文履歴を読み込んだ状態では撮らない
-- 画面と同じ字体（BIZ UDPGothic・IBM Plex Mono）で撮るため、Google Fonts への要求を手元のフォントで返す
 
 ## テストの期待値の計算
 
