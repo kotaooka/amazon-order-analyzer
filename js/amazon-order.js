@@ -1,11 +1,6 @@
-// Amazon注文履歴の読み込みと集計。DOM に触れない。Node でも読み込み可
-// 入力：Amazon の「データのリクエスト」で受け取る Your Orders.zip（または中の CSV）
-// 金額は CSV の通貨のまま扱う（日本の Amazon.co.jp なら円）
 (function (root) {
   'use strict';
 
-  // ================= CSV =================
-  // RFC 4180 の CSV を行の配列（見出しをキーにしたオブジェクト）にする。先頭の BOM、"" のエスケープ、セル内の改行に対応
   function parseCSV(text) {
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
     const rows = [];
@@ -32,7 +27,7 @@
     const out = [];
     for (let r = 1; r < rows.length; r++) {
       const a = rows[r];
-      if (a.length === 1 && a[0] === '') continue; // 空行
+      if (a.length === 1 && a[0] === '') continue;
       const o = {};
       headers.forEach((h, k) => { o[h] = a[k] === undefined ? '' : a[k]; });
       out.push(o);
@@ -40,13 +35,9 @@
     return { headers, rows: out };
   }
 
-  // ================= ZIP =================
-  // 中央ディレクトリを読み、名前が .csv のものだけ取り出す（PDF の請求書などは読まない）
-  // 圧縮方式は無圧縮（0）と deflate（8）。deflate はブラウザ・Node の DecompressionStream で展開する
   async function readZip(buf) {
     const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-    // 中央ディレクトリの終端（EOCD）を後ろから探す
     let eocd = -1;
     for (let p = u8.length - 22; p >= Math.max(0, u8.length - 22 - 65535); p--) {
       if (dv.getUint32(p, true) === 0x06054b50) { eocd = p; break; }
@@ -54,7 +45,6 @@
     if (eocd < 0) throw new Error('ZIPファイルとして読めませんでした');
     let count = dv.getUint16(eocd + 10, true);
     let cdOff = dv.getUint32(eocd + 16, true);
-    // ZIP64（ファイルが多い・大きい）のとき
     if (cdOff === 0xFFFFFFFF || count === 0xFFFF) {
       const loc = eocd - 20;
       if (loc >= 0 && dv.getUint32(loc, true) === 0x07064b50) {
@@ -73,7 +63,6 @@
       const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), comLen = dv.getUint16(p + 32, true);
       let lho = dv.getUint32(p + 42, true);
       const name = utf8.decode(u8.subarray(p + 46, p + 46 + nameLen));
-      // ZIP64 の拡張フィールド
       if (csize === 0xFFFFFFFF || lho === 0xFFFFFFFF) {
         let e = p + 46 + nameLen;
         const end = e + extraLen;
@@ -81,7 +70,7 @@
           const id = dv.getUint16(e, true), sz = dv.getUint16(e + 2, true);
           if (id === 0x0001) {
             let q = e + 4;
-            if (dv.getUint32(p + 24, true) === 0xFFFFFFFF) q += 8; // 元のサイズ
+            if (dv.getUint32(p + 24, true) === 0xFFFFFFFF) q += 8;
             if (csize === 0xFFFFFFFF) { csize = Number(dv.getBigUint64(q, true)); q += 8; }
             if (lho === 0xFFFFFFFF) { lho = Number(dv.getBigUint64(q, true)); }
           }
@@ -109,9 +98,7 @@
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
 
-  // ================= 種類の判定と正規化 =================
   const has = (h, ...names) => names.every(n => h.includes(n));
-  // 見出しから CSV の種類を決める（ファイル名に頼らない）
   function detectKind(headers) {
     if (has(headers, 'Order ID', 'Product Name', 'Order Status') && (headers.includes('Total Amount') || headers.includes('Total Owed'))) return 'orders';
     if (has(headers, 'Transaction Amount', 'Component Type', 'Order ID')) return 'digital';
@@ -127,7 +114,6 @@
   };
 
   const NA = /^(Not Available|Not Applicable|N\/A|)$/i;
-  // "1,617" → 1617、"Not Available" → NaN
   function money(s) {
     const t = String(s ?? '').trim();
     if (NA.test(t)) return NaN;
@@ -162,7 +148,6 @@
     }
     return out;
   }
-  // デジタルの注文は、1 件が「本体」「税」など複数の行に分かれている。Transaction Amount を足すと支払額になる（返金はマイナス）
   function normDigital(rows) {
     const out = [];
     for (const r of rows) {
@@ -187,7 +172,6 @@
     }));
   }
 
-  // 読み込んだファイル（{name, text}）をまとめる。同じ種類のファイルが複数あれば足し合わせる
   function load(files) {
     const data = { orders: [], digital: [], borrow: [], returns: [], files: [] };
     for (const f of files) {
@@ -202,8 +186,6 @@
     return data;
   }
 
-  // ================= カテゴリ =================
-  // Amazon の Department（部門）を日本語の分類にまとめる。部門が空（Not Available）のときは商品名の言葉で推定する
   const CATS = ['PC・ガジェット', 'カメラ', 'オーディオ・楽器', '車・バイク・自転車', '衣類・服飾', '美容・健康', '食品・飲料', 'キッチン', '家具・日用品', '工具・DIY', '本', '文具・事務', 'ホビー・ゲーム', 'その他'];
   const DEPT = {
     'Personal Computers': 'PC・ガジェット', 'Electronics': 'PC・ガジェット', 'Wireless Phone Accessory': 'PC・ガジェット', 'Software Download': 'PC・ガジェット', 'Software': 'PC・ガジェット',
@@ -216,7 +198,6 @@
     'Tankobon Hardcover': '本', 'Tankobon Softcover': '本', 'Mook': '本', 'Paperback Shinsho': '本', 'Paperback Bunko': '本', 'Book': '本', 'Magazine': '本', 'Comic': '本', 'Large Book': '本',
     'Office Product': '文具・事務', 'Toy': 'ホビー・ゲーム', 'Video Game': 'ホビー・ゲーム', 'Hobby': 'ホビー・ゲーム'
   };
-  // 商品名の言葉（上から順に当てる）
   const WORDS = [
     ['カメラ', /カメラ|レンズ|一眼|ミラーレス|三脚|ストロボ|instax|チェキ|写ルンです|SDカード/i],
     ['オーディオ・楽器', /イヤホン|ヘッドホン|ヘッドフォン|スピーカー|オーディオ|イヤーピース|DAC|アンプ|マイク|ギター|ベース|ピック|弦|MIDI|キーボードスタンド/i],
@@ -233,16 +214,13 @@
     ['ホビー・ゲーム', /プラモデル|フィギュア|ゲーム|トレカ|おもちゃ|パズル/i]
   ];
   function category(o) {
-    // 部門「Electronics」はカメラやオーディオも含むので、商品名で分けられるものは先に分ける
     if (o.dept === 'Electronics') for (const [c, re] of WORDS.slice(0, 2)) if (re.test(o.name)) return c;
     if (o.dept && DEPT[o.dept]) return DEPT[o.dept];
     for (const [c, re] of WORDS) if (re.test(o.name)) return c;
     return 'その他';
   }
 
-  // ================= 日時（タイムゾーン） =================
   const fmtCache = {};
-  // 日時をタイムゾーン tz の年・月・日・時・曜日（0 = 月曜）に分ける
   function parts(d, tz) {
     const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' }));
     const o = {};
@@ -251,20 +229,17 @@
     return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, wd, ym: `${o.year}-${o.month}`, ymd: `${o.year}-${o.month}-${o.day}` };
   }
 
-  // ================= 集計 =================
   const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
   function median(a) {
     if (!a.length) return NaN;
     const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   }
-  // 最も多い通貨（日本のアカウントなら JPY）
   function mainCurrency(rows) {
     const c = {};
     for (const r of rows) if (r.currency) c[r.currency] = (c[r.currency] || 0) + 1;
     return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || '';
   }
-  // 年月の列（'2024-11' から n か月さかのぼる）
   function monthsBack(ym, n) {
     let [y, m] = ym.split('-').map(Number);
     const out = [];
@@ -272,11 +247,8 @@
     return out;
   }
 
-  // プライム会費（2026年11月時点の公表料金、税込）。会費が変わったら直す
   const PRIME = { monthly: 600, annual: 5900, asOf: '2026-11' };
 
-  // period：'all'（全期間）・'last12'（基準日から 12 か月）・'2024' など年
-  // now：'last12' の基準日（省略すると現在）。tz：集計に使うタイムゾーン
   function analyze(data, opt = {}) {
     const tz = opt.tz || 'Asia/Tokyo';
     const period = opt.period || 'all';
@@ -292,14 +264,12 @@
     const dig = data.digital.filter(d => !d.currency || !cur || d.currency === cur).map(d => ({ ...d, p: parts(d.date, tz) }));
     const digIn = dig.filter(inPeriod);
 
-    // 年別（期間によらず全期間）
     const years = [...new Set([...valid.map(o => o.p.y), ...dig.map(d => d.p.y)])].sort((a, b) => a - b);
     const yearly = years.map(y => {
       const r = valid.filter(o => o.p.y === y);
       return { year: y, amount: sum(r, o => o.amount), orders: new Set(r.map(o => o.id)).size, items: r.length, digital: sum(dig.filter(d => d.p.y === y), d => d.amount) };
     });
 
-    // 月別：年を選んだら 1〜12 月、それ以外は最後の注文月までの 12（全期間は 36）か月
     let months;
     if (/^\d{4}$/.test(String(period))) months = Array.from({ length: 12 }, (_, i) => `${period}-${String(i + 1).padStart(2, '0')}`);
     else {
@@ -310,23 +280,19 @@
     for (const o of valid) mm[o.p.ym] = (mm[o.p.ym] || 0) + o.amount;
     const monthly = months.map(ym => ({ ym, amount: mm[ym] || 0 }));
 
-    // カテゴリ
     const cm = {};
     for (const o of rows) { const c = category(o); (cm[c] || (cm[c] = { cat: c, amount: 0, items: 0 })); cm[c].amount += o.amount; cm[c].items++; }
     const categories = Object.values(cm).sort((a, b) => b.amount - a.amount);
 
-    // 注文ごとの合計（中央値、時間帯・曜日の数え方に使う）
     const om = new Map();
     for (const o of rows) { const k = o.id || `${o.date.getTime()}`; if (!om.has(k)) om.set(k, { amount: 0, p: o.p }); om.get(k).amount += o.amount; }
     const orderList = [...om.values()];
     const hour = Array(24).fill(0), dow = Array(7).fill(0);
     for (const o of orderList) { hour[o.p.h]++; dow[o.p.wd]++; }
 
-    // 高額の商品（1 行 = 1 商品）
     const top = [...rows].sort((a, b) => b.amount - a.amount).slice(0, 20)
       .map(o => ({ date: o.p.ymd, name: o.name, amount: o.amount, qty: o.qty, used: o.used, cat: category(o) }));
 
-    // リピート購入：同じ ASIN（無ければ商品名）を 2 回以上買った商品
     const rm = new Map();
     for (const o of rows) {
       const k = o.asin || o.name;
@@ -340,12 +306,10 @@
       return { name: r.name, count: r.count, qty: r.qty, amount: r.amount, first: r.first, last: r.last, interval: gaps.length ? median(gaps) : NaN };
     }).sort((a, b) => b.count - a.count || b.amount - a.amount).slice(0, 20);
 
-    // デジタル：商品名ごと
     const dm = {};
     for (const d of digIn) { (dm[d.name] || (dm[d.name] = { name: d.name, amount: 0, orders: new Set() })); dm[d.name].amount += d.amount; dm[d.name].orders.add(d.id); }
     const digitalItems = Object.values(dm).filter(x => x.amount !== 0).map(x => ({ name: x.name, amount: x.amount, orders: x.orders.size })).sort((a, b) => b.amount - a.amount);
 
-    // プライム会費：基準日から 12 か月の支払い
     const isPrime = n => /^(Amazon\s*)?Prime(\s*(会員|Membership|月額|年会費).*)?$/i.test(n) || /プライム会費|Prime Membership/i.test(n);
     const primePay = new Map();
     for (const d of dig) if (isPrime(d.name) && d.date >= since && d.date <= now) primePay.set(d.id, (primePay.get(d.id) || 0) + d.amount);
@@ -353,19 +317,16 @@
     const prime = {
       payments: pays.length, amount: sum(pays, v => v),
       total: sum(dig.filter(d => isPrime(d.name)), d => d.amount),
-      // 12 か月に 2 回以上払っていれば月額プランとみなす
       monthly: pays.length >= 2,
       price: PRIME
     };
     prime.saving = prime.monthly ? PRIME.monthly * 12 - PRIME.annual : 0;
 
-    // Kindle の貸出
     const bIn = data.borrow.filter(b => period === 'all' ? true : period === 'last12' ? (b.date >= since && b.date <= now) : String(parts(b.date, tz).y) === String(period));
     const bp = {};
     for (const b of bIn) bp[b.program] = (bp[b.program] || 0) + 1;
     const borrow = { count: bIn.length, programs: Object.entries(bp).map(([program, count]) => ({ program, count })).sort((a, b) => b.count - a.count) };
 
-    // 返品
     const ret = data.returns.filter(r => !r.date || period === 'all' || (period === 'last12' ? (r.date >= since && r.date <= now) : String(parts(r.date, tz).y) === String(period)));
     const returns = { count: ret.length, refund: sum(ret, r => (Number.isFinite(r.amount) ? r.amount : 0)), list: ret.map(r => ({ date: r.date ? parts(r.date, tz).ymd : '', reason: r.reason, resolution: r.resolution, amount: r.amount })) };
 
@@ -386,7 +347,6 @@
     return { period, tz, kpi, yearly, monthly, categories, hour, dow, top, repeat, digitalItems, prime, borrow, returns, years };
   }
 
-  // 明細の一覧（検索・並べ替え用）
   function itemList(data, tz) {
     tz = tz || 'Asia/Tokyo';
     return data.orders.map(o => ({ date: parts(o.date, tz).ymd, name: o.name, cat: category(o), qty: o.qty, amount: o.amount, used: o.used, cancelled: o.cancelled, currency: o.currency }))

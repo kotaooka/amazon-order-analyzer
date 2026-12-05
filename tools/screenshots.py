@@ -1,11 +1,3 @@
-# README 用のスクリーンショットを撮り直す（docs/screenshots/ に保存）
-#   pip install playwright && python -m playwright install chromium
-#   npm pack @fontsource/biz-udpgothic @fontsource/ibm-plex-mono  → 展開したフォルダを FONT_DIR に置く
-#   python -m http.server 8765   （リポジトリのルートで起動しておく）
-#   python tools/screenshots.py [FONT_DIR]
-# あわせて SNS 共有用の og.png（1200×630、地の色 #1d5c96）をリポジトリのルートに作る
-# 画面に出すのは「例を入れる」の架空のデータだけ。自分の注文履歴を読み込んだ状態では撮らない
-# 画面と同じ字体（BIZ UDPGothic・IBM Plex Mono）で撮るため、Google Fonts への要求を手元のフォントで返す
 import sys, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -55,7 +47,6 @@ with sync_playwright() as p:
     pg.screenshot(path=str(OUT / 'main.png'), full_page=False)
     scroll_to(pg, '#catBox')
     pg.screenshot(path=str(OUT / 'detail.png'), full_page=False)
-    # og.png：年別の購入額のグラフを地の色の上に置く
     svg = pg.evaluate("document.querySelector('#figYear svg').outerHTML")
     vars_css = pg.evaluate("""() => { const s = getComputedStyle(document.documentElement);
         return ['--surface','--ink','--ink2','--muted','--line','--grid','--accent','--accent-weak','--s1','--s2','--f-ui','--f-num'].map(v => v + ':' + s.getPropertyValue(v)).join(';'); }""")
@@ -69,7 +60,6 @@ with sync_playwright() as p:
       <div style="flex:1;background:#fff;border-radius:16px;padding:14px">{svg}</div></body></html>""")
     o.wait_for_load_state('networkidle'); o.evaluate("document.fonts.ready"); o.wait_for_timeout(300)
     o.screenshot(path=str(ROOT / 'og.png'))
-    # 明細
     pg.click('nav.tabs button[data-tab="items"]'); pg.wait_for_timeout(300)
     pg.screenshot(path=str(OUT / 'items.png'), full_page=False)
     m = open_page(b, viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, color_scheme='dark')

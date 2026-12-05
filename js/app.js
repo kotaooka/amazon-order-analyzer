@@ -1,5 +1,3 @@
-// 画面処理：ファイルの読み込み、集計の表示（グラフ・表）、明細、テーマ、条件の保存、Service Worker の登録
-// 読み込んだ注文データはメモリにだけ置き、保存も送信もしない
 (function () {
   'use strict';
   const AO = window.AmazonOrder, DEMO = window.AmazonDemo;
@@ -7,14 +5,12 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmt = (v, d = 0) => !Number.isFinite(v) ? '―' : v.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d });
   function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2400); }
-  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できない環境 */ } } };
-  // 保存するのは表示の条件だけ（期間・タイムゾーン・タブ）。注文データは保存しない
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const KEY = 'amazon-order-analyzer-inputs';
   const st = { period: 'all', tz: 'Asia/Tokyo', tab: 'main', q: '', qCat: '', qSort: 'date', ...(store.get(KEY) || {}) };
   const save = () => store.set(KEY, { period: st.period, tz: st.tz, tab: st.tab, qSort: st.qSort });
 
   let data = null, res = null, cur = '';
-  // 通貨の表示（円は ¥、それ以外は通貨コードを後ろに付ける）
   const money = v => !Number.isFinite(v) ? '―' : cur === 'JPY' || !cur ? `¥${fmt(Math.round(v))}` : `${fmt(v, 2)} ${cur}`;
   const short = v => {
     if (!Number.isFinite(v)) return '';
@@ -22,7 +18,6 @@
     return Math.abs(v) >= 10000 ? fmt(v / 10000, Math.abs(v) >= 1e6 ? 0 : 1) + '万' : fmt(v);
   };
 
-  // ---- タイムゾーンの選択肢 ----
   const localTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })();
   const TZS = [['Asia/Tokyo', '日本時間（JST）'], ['UTC', '世界標準時（UTC）']];
   if (localTz && !TZS.some(t => t[0] === localTz)) TZS.push([localTz, `この端末の時間（${localTz}）`]);
@@ -30,7 +25,6 @@
   if (!TZS.some(t => t[0] === st.tz)) st.tz = 'Asia/Tokyo';
   $('tz').value = st.tz;
 
-  // ---- 読み込み ----
   async function readFiles(list) {
     const files = [];
     for (const f of list) {
@@ -51,7 +45,6 @@
     if (!data.orders.length && !data.digital.length) {
       toast('注文履歴のCSVが見つかりませんでした。Order History.csvを含むZIPか、そのCSVを選んでください');
     }
-    // 期間の選択肢が無くなったら全期間に戻す
     renderAll();
   }
   $('file').addEventListener('change', e => { readFiles([...e.target.files]); e.target.value = ''; });
@@ -64,7 +57,6 @@
   $('period').addEventListener('change', e => { st.period = e.target.value; save(); renderAll(); });
   $('tz').addEventListener('change', e => { st.tz = e.target.value; save(); renderAll(); });
 
-  // ---- 表示 ----
   function periodOptions() {
     const years = res ? res.years : [];
     const opts = [['all', '全期間'], ['last12', '直近12か月'], ...[...years].reverse().map(y => [String(y), `${y}年`])];
@@ -76,7 +68,7 @@
   function renderAll() {
     const has = !!(data && (data.orders.length || data.digital.length));
     $('clear').hidden = !data;
-    $('loadHint').hidden = !!data; // 読み込んだ後は説明を畳んで、スマホで結果を上に出す
+    $('loadHint').hidden = !!data;
     $('optBox').hidden = !has;
     renderFiles();
     if (!has) {
@@ -86,7 +78,7 @@
       renderItems();
       return;
     }
-    res = AO.analyze(data, { period: 'all', tz: st.tz }); // 期間の選択肢を作るため
+    res = AO.analyze(data, { period: 'all', tz: st.tz });
     periodOptions();
     res = AO.analyze(data, { period: st.period, tz: st.tz });
     cur = res.kpi.currency;
@@ -112,7 +104,6 @@
       ['', 'デジタル', money(k.digital), '会費・電子書籍など']
     ];
     $('kpi').innerHTML = cells.map(([c, l, v, s]) => `<div class="${c}"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join('');
-    // 注意・気づき
     const m = [];
     if (k.cancelled) m.push(['info', `キャンセルした${fmt(k.cancelled)}点は、金額と件数に含めていません。`]);
     if (k.otherCurrency) m.push(['warn', `${cur}以外の通貨の注文が${fmt(k.otherCurrency)}点あります。通貨を混ぜて足さないよう、${cur}の注文だけを集計しています。`]);
@@ -122,9 +113,6 @@
     $('msgs').innerHTML = m.map(([c, t]) => `<div class="msg ${c}">${esc(t)}</div>`).join('');
   }
 
-  // ---- 縦棒グラフ ----
-  // rows：{label, v, v2（積み上げ）, tip, sel}。o.values で棒の上に値、o.sparse で空でない目盛りだけ出す
-  // o.readout：棒に触れたとき・押したときに値を書く要素（スマホでも値が読めるように）
   function vbars(el, rows, o) {
     const W = Math.max(280, el.clientWidth || 600), H = o.h || 200, m = { t: o.values ? 22 : 14, r: 8, b: 22, l: 44 };
     const max = Math.max(1, ...rows.map(r => r.v + (r.v2 || 0)));
@@ -174,7 +162,6 @@
     $('monthBox').hidden = false;
     $('monthTitle').textContent = /^\d{4}$/.test(st.period) ? `月別の購入額（${st.period}年）` : st.period === 'last12' ? '月別の購入額（直近12か月）' : '月別の購入額（最後の注文から36か月）';
     const n = res.monthly.length;
-    // 12 か月なら「1月」…、36 か月なら 1 月の位置にだけ年を書く
     const rows = res.monthly.map(x => ({ label: n <= 12 ? `${+x.ym.slice(5)}月` : (x.ym.endsWith('-01') ? x.ym.slice(0, 4) : ''), v: x.amount, tip: `${x.ym.replace('-', '年')}月　${money(x.amount)}` }));
     const avg = rows.reduce((t, r) => t + r.v, 0) / (rows.length || 1);
     vbars($('figMonth'), rows, { label: '月別の購入額', avg: true, labW: 30, sparse: n > 12, values: n <= 12, readout: 'roMonth', readoutDefault: `点線は平均の${money(avg)}です。棒に触れると、その月の金額を出します。` });
@@ -205,7 +192,6 @@
     const dmax = D.indexOf(Math.max(...D)), dmin = D.indexOf(Math.min(...D));
     $('dowNote').textContent = tot ? `最も多いのは${DN[dmax]}曜日、少ないのは${DN[dmin]}曜日です。` : '';
   }
-  // 長い表は 10 行まで出し、ボタンで全部を出す
   const openAll = { rep: false, top: false };
   function moreBtn(id, key, total) {
     const b = $(id);
@@ -244,7 +230,6 @@
     $('digOut').innerHTML = h;
   }
 
-  // ---- 明細 ----
   let itemRows = [];
   function renderItems() {
     const cats = AO.CATS;
@@ -272,7 +257,6 @@
   $('qCat').addEventListener('change', renderItems);
   $('qSort').addEventListener('change', e => { st.qSort = e.target.value; save(); renderItems(); });
 
-  // ---- コピー（Excel 用、タブ区切り） ----
   function copyRows(rows) {
     if (!rows.length) { toast('先に注文履歴を読み込んでください'); return; }
     const text = rows.map(r => r.map(c => String(c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
@@ -280,14 +264,13 @@
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
     function fallback() {
       const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* 失敗 */ }
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
       ta.remove(); toast(ok ? 'コピーしました。Excelに貼り付けられます' : 'コピーできませんでした。表を選んでコピーしてください');
     }
   }
   $('copyYear').addEventListener('click', () => copyRows(res ? [['年', '物品の金額', '注文数', '点数', 'デジタルの金額'], ...res.yearly.map(y => [y.year, y.amount, y.orders, y.items, y.digital])] : []));
   $('copyItems').addEventListener('click', () => copyRows(itemRows.length ? [['日付', '商品', 'カテゴリ', '数', '金額', '中古', 'キャンセル'], ...itemRows.map(r => [r.date, r.name, r.cat, r.qty, r.amount, r.used ? '中古' : '', r.cancelled ? 'キャンセル' : ''])] : []));
 
-  // ---- タブ ----
   function setTab(t) {
     st.tab = t; save();
     document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
@@ -296,32 +279,29 @@
   }
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
-  // ---- テーマ ----
   const THEME_LABEL = { auto: '表示：自動', light: '表示：ライト', dark: '表示：ダーク' };
   function applyTheme(t) {
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
     $('themeBtn').textContent = THEME_LABEL[t];
   }
   let theme = 'auto';
-  try { theme = localStorage.getItem('qc-workbench-theme') || 'auto'; } catch (e) { /* 保存できない環境 */ }
+  try { theme = localStorage.getItem('qc-workbench-theme') || 'auto'; } catch (e) { }
   if (!THEME_LABEL[theme]) theme = 'auto';
   applyTheme(theme);
   $('themeBtn').addEventListener('click', () => {
     theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto';
-    try { if (theme === 'auto') localStorage.removeItem('qc-workbench-theme'); else localStorage.setItem('qc-workbench-theme', theme); } catch (e) { /* 保存できない環境 */ }
+    try { if (theme === 'auto') localStorage.removeItem('qc-workbench-theme'); else localStorage.setItem('qc-workbench-theme', theme); } catch (e) { }
     applyTheme(theme);
   });
 
   const setHdr = () => document.documentElement.style.setProperty('--hdr', document.querySelector('header.top').offsetHeight + 'px');
   setHdr();
-  // 幅が変わったらグラフを描き直す
   let rz;
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { setHdr(); if (res && st.tab === 'main') { renderYear(); renderMonth(); renderCat(); renderTime(); } }, 150); });
 
   setTab(['main', 'items', 'explain'].includes(st.tab) ? st.tab : 'main');
   renderAll();
 
-  // ---- オフライン対応 ----
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').then(reg => {
@@ -329,7 +309,7 @@
           const w = reg.installing; if (!w) return;
           w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('新しい版を取り込みました。開き直すと反映されます'); });
         });
-      }).catch(() => { /* 登録できない環境 */ });
+      }).catch(() => { });
     });
   }
 })();
