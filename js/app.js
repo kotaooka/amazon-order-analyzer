@@ -280,21 +280,6 @@
   }
   document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
-  const THEME_LABEL = { auto: '表示：自動', light: '表示：ライト', dark: '表示：ダーク' };
-  function applyTheme(t) {
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-    $('themeBtn').textContent = THEME_LABEL[t];
-  }
-  let theme = 'auto';
-  try { theme = localStorage.getItem('amazon-order-analyzer-theme') || 'auto'; } catch (e) { }
-  if (!THEME_LABEL[theme]) theme = 'auto';
-  applyTheme(theme);
-  $('themeBtn').addEventListener('click', () => {
-    theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto';
-    try { if (theme === 'auto') localStorage.removeItem('amazon-order-analyzer-theme'); else localStorage.setItem('amazon-order-analyzer-theme', theme); } catch (e) { }
-    applyTheme(theme);
-  });
-
   const setHdr = () => document.documentElement.style.setProperty('--hdr', document.querySelector('header.top').offsetHeight + 'px');
   setHdr();
   let rz;

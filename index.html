@@ -21,9 +21,6 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="注文履歴の分析">
-<script>
-  try { const t = localStorage.getItem("amazon-order-analyzer-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }
-</script>
 <style>
 /* 見た目：通販サイト風（濃紺のヘッダー、白いカード、黄色の丸いボタン）。レイアウト：左に入力、右に図・結果。狭い画面では縦に積む */
 :root {
@@ -50,22 +47,7 @@
   --f-ui: "Amazon Ember", Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Meiryo", system-ui, sans-serif;
   --f-num: "Amazon Ember", Arial, "Helvetica Neue", sans-serif;
   --r: 8px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --page: #0f1111; --bg: #161a1e; --strip: #232a31; --surface: #1b1f24; --ink: #e8eaea; --ink2: #b4b8b8; --muted: #8b9191;
-    --line: #353b42; --grid: #2a2f35; --accent: #4fb3c4; --accent-ink: #0f1111; --accent-weak: #16303a; --hover: #ff9a5c; --price: #ff7a59;
-    --btn: #ffd814; --btn-line: #fcd200; --btn-hover: #f7ca00;
-    --ok: #5cc35c; --ok-weak: #15301a; --success: #4cc9a5; --info: #6aa8e8; --warn: #e3a84e; --warn-weak: #36280f; --ng: #ff7a59; --ng-weak: #3a1c16;
-    --s1: #3d8fd6; --s2: #ff9900; --s3: #2bb38f; --s4: #a07ae0; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --page: #0f1111; --bg: #161a1e; --strip: #232a31; --surface: #1b1f24; --ink: #e8eaea; --ink2: #b4b8b8; --muted: #8b9191;
-  --line: #353b42; --grid: #2a2f35; --accent: #4fb3c4; --accent-ink: #0f1111; --accent-weak: #16303a; --hover: #ff9a5c; --price: #ff7a59;
-  --btn: #ffd814; --btn-line: #fcd200; --btn-hover: #f7ca00;
-  --ok: #5cc35c; --ok-weak: #15301a; --success: #4cc9a5; --info: #6aa8e8; --warn: #e3a84e; --warn-weak: #36280f; --ng: #ff7a59; --ng-weak: #3a1c16;
-  --s1: #3d8fd6; --s2: #ff9900; --s3: #2bb38f; --s4: #a07ae0; color-scheme: dark;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -77,8 +59,6 @@ header.top { position: sticky; top: 0; z-index: 5; background: var(--nav); color
 .brand h1 { font-size: 18px; line-height: 24px; margin: 0; font-weight: 700; padding: 6px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 2px; }
 
 .brand .std { font-size: 12px; line-height: 15px; color: #cccccc; }
-.brand .theme { margin-left: auto; background: transparent; color: var(--nav-ink); border: 1px solid transparent; border-radius: 2px; box-shadow: none; font-size: 14px; font-weight: 700; height: auto; line-height: 18px; padding: 10px 9px; }
-.brand .theme:hover { background: transparent; border-color: var(--nav-ink); }
 nav.tabs { display: flex; gap: 0; margin: 0; padding: 0 11px; height: 39px; align-items: center; background: var(--nav2); overflow-x: auto; scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
 nav.tabs button { flex: 0 0 auto; border: 1px solid transparent; background: none; color: var(--nav-ink); font: inherit; font-size: 14px; line-height: 20px; padding: 7px 9px; cursor: pointer; border-radius: 2px; }
@@ -126,10 +106,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 0; bo
 .msg.warn { --c: #f0b14a; --cw: #fef8f2; --i: "!"; }
 .msg.ok { --c: var(--success); --cw: #f2faf7; --i: "\2713"; }
 .msg.info { --c: var(--info); --cw: #f3f8fc; --i: "i"; }
-:root[data-theme="dark"] .msg { --cw: transparent; }
-:root[data-theme="dark"] .btn:not(.primary), :root[data-theme="dark"] select { box-shadow: none; }
-:root[data-theme="dark"] .btn:not(.primary):hover, :root[data-theme="dark"] select:hover { background: var(--strip); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msg { --cw: transparent; } :root:not([data-theme="light"]) .btn:not(.primary), :root:not([data-theme="light"]) select { box-shadow: none; } :root:not([data-theme="light"]) .btn:not(.primary):hover, :root:not([data-theme="light"]) select:hover { background: var(--strip); } }
 .msgs { display: flex; flex-direction: column; gap: 6px; }
 .sub { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .figure { border: 0; border-radius: 0; background: var(--surface); overflow: hidden; }
@@ -241,7 +217,7 @@ table.list td.d { color: var(--ink2); }
   #mainPanel > .col { display: contents; }
   #loadBox { order: 1; } #emptyBox, #kpiBox { order: 2; } #optBox { order: 3; } #out > :not(#emptyBox):not(#kpiBox) { order: 4; }
 }
-@media print { .drop, .row .btn, nav.tabs, .brand .theme, .totop { display: none !important; } }
+@media print { .drop, .row .btn, nav.tabs, .totop { display: none !important; } }
 /* 支援リンク：本文の文字色を引き継ぎ、印刷では隠す */
 .support a { color: inherit; white-space: nowrap; }
 @media print { .support { display: none !important; } }
@@ -253,7 +229,6 @@ table.list td.d { color: var(--ink2); }
     <div class="brand">
       <h1>Amazon注文履歴アナライザー</h1>
       <span class="std">Your Orders.zip / CSV</span>
-      <button class="btn theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button>
     </div>
     <nav class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="main" type="button">分析</button>

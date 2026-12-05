@@ -1,4 +1,4 @@
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const APP_CACHE = `amazon-order-analyzer-${VERSION}`;
 
 const ASSETS = [
