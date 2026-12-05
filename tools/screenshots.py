@@ -1,39 +1,16 @@
-import sys, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'docs' / 'screenshots'
-FONT_DIR = Path(sys.argv[1] if len(sys.argv) > 1 else 'fonts')
 URL = 'http://localhost:8765/index.html'
-
-def font_css():
-    css = ''
-    for pkg, files in [('biz-udpgothic', ['400.css', '700.css']), ('ibm-plex-mono', ['500.css'])]:
-        base = next(FONT_DIR.glob(f'fontsource-{pkg}-*/package'))
-        for f in files:
-            css += re.sub(r'url\(\./files/([^)]+)\)', lambda m: f'url(https://fonts.local/{pkg}/{m.group(1)})', (base / f).read_text(encoding='utf-8'))
-    return css
-
-def route_fonts(page):
-    css = font_css()
-    page.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=css))
-    def serve(r):
-        pkg, name = r.request.url.split('https://fonts.local/')[1].split('/', 1)
-        path = next(FONT_DIR.glob(f'fontsource-{pkg}-*/package/files')) / name
-        r.fulfill(status=200, content_type='font/woff2' if name.endswith('woff2') else 'font/woff', body=path.read_bytes())
-    page.route('https://fonts.local/**', serve)
 
 def open_page(b, **ctx):
     pg = b.new_context(service_workers='block', **ctx).new_page()
-    route_fonts(pg)
     pg.goto(URL); pg.wait_for_load_state('networkidle')
     pg.evaluate("localStorage.removeItem('amazon-order-analyzer-inputs')"); pg.reload(); pg.wait_for_load_state('networkidle')
     pg.click('#demo'); pg.wait_for_timeout(300)
     pg.evaluate("document.getElementById('toast').hidden = true")
-    ok = pg.evaluate("""async () => { await document.fonts.ready;
-        return [document.fonts.check("15px 'BIZ UDPGothic'", "注文履歴"), document.fonts.check("15px 'IBM Plex Mono'", "123")]; }""")
-    assert all(ok), f'フォント未読込: {ok}'
     pg.wait_for_timeout(300)
     return pg
 
@@ -51,10 +28,9 @@ with sync_playwright() as p:
     vars_css = pg.evaluate("""() => { const s = getComputedStyle(document.documentElement);
         return ['--surface','--ink','--ink2','--muted','--line','--grid','--accent','--accent-weak','--s1','--s2','--f-ui','--f-num'].map(v => v + ':' + s.getPropertyValue(v)).join(';'); }""")
     o = b.new_context(viewport={'width': 1200, 'height': 630}, service_workers='block').new_page()
-    route_fonts(o)
-    o.set_content(f"""<html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500">
+    o.set_content(f"""<html><head>
       <style>svg text{{font-family:var(--f-num);font-size:10.5px;fill:var(--muted)}} .bar{{fill:var(--s1)}} .bar2{{fill:var(--s2)}} .gl{{stroke:var(--grid)}} .ax{{stroke:var(--line)}} .hit{{fill:transparent}} svg{{display:block;width:100%;height:auto}}</style></head>
-      <body style="margin:0;width:1200px;height:630px;background:linear-gradient(#1d5c96,#1a5388);font-family:'BIZ UDPGothic';color:#fff;display:flex;align-items:center;gap:40px;padding:0 64px;box-sizing:border-box;{vars_css}">
+      <body style="margin:0;width:1200px;height:630px;background:#232f3e;font-family:Arial,Meiryo,sans-serif;color:#fff;display:flex;align-items:center;gap:40px;padding:0 64px;box-sizing:border-box;{vars_css}">
       <div style="flex:0 0 440px"><div style="font-size:46px;font-weight:700;line-height:1.3;margin:0 0 22px">Amazon注文履歴<br>アナライザー</div>
       <div style="font-size:24px;line-height:1.6;opacity:.92">注文履歴のZIPを読み込み、<br>いつ・何に・いくら使ったかを<br>ブラウザの中だけで集計</div></div>
       <div style="flex:1;background:#fff;border-radius:16px;padding:14px">{svg}</div></body></html>""")

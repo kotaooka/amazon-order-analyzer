@@ -12,6 +12,7 @@
 
   let data = null, res = null, cur = '';
   const money = v => !Number.isFinite(v) ? '―' : cur === 'JPY' || !cur ? `¥${fmt(Math.round(v))}` : `${fmt(v, 2)} ${cur}`;
+  const price = t => t.startsWith('¥') ? `<span class="sym">¥</span>${t.slice(1)}` : t;
   const short = v => {
     if (!Number.isFinite(v)) return '';
     if (cur && cur !== 'JPY') return Math.abs(v) >= 1000 ? fmt(v / 1000, 1) + 'k' : fmt(v);
@@ -103,7 +104,7 @@
       ['', '中古品', money(k.used), `${fmt(k.usedItems)}点・${Number.isFinite(k.usedShare) ? fmt(k.usedShare * 100, 1) : '―'}%`],
       ['', 'デジタル', money(k.digital), '会費・電子書籍など']
     ];
-    $('kpi').innerHTML = cells.map(([c, l, v, s]) => `<div class="${c}"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join('');
+    $('kpi').innerHTML = cells.map(([c, l, v, s]) => `<div class="${c}"><span>${l}</span><b>${price(v)}</b><small>${s}</small></div>`).join('');
     const m = [];
     if (k.cancelled) m.push(['info', `キャンセルした${fmt(k.cancelled)}点は、金額と件数に含めていません。`]);
     if (k.otherCurrency) m.push(['warn', `${cur}以外の通貨の注文が${fmt(k.otherCurrency)}点あります。通貨を混ぜて足さないよう、${cur}の注文だけを集計しています。`]);
@@ -223,7 +224,7 @@
       ['Kindleの貸出', `${fmt(b.count)}<small>冊</small>`, b.programs.length ? b.programs.map(x => `${esc(x.program)} ${fmt(x.count)}`).join('・') : '貸出の記録なし'],
       ['返品', `${fmt(rt.count)}<small>件</small>`, rt.count ? `返金 ${money(rt.refund)}` : '返品の記録なし']
     ];
-    let h = `<div class="kpi four">${tiles.map(([l, v, sub]) => `<div><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join('')}</div>`;
+    let h = `<div class="kpi four">${tiles.map(([l, v, sub]) => `<div><span>${l}</span><b>${price(v)}</b><small>${sub}</small></div>`).join('')}</div>`;
     if (d.length) h += '<h3>支払いの多いデジタルの商品・サービス</h3><div class="scroll"><table class="list"><thead><tr><th>商品・サービス</th><th class="r">回数</th><th class="r">合計</th></tr></thead><tbody>' +
       d.map(x => `<tr><td class="nm">${esc(x.name)}</td><td class="r">${fmt(x.orders)}回</td><td class="r">${money(x.amount)}</td></tr>`).join('') + '</tbody></table></div>';
     if (b.count) h += '<p class="hint">Kindleの貸出は読み放題（Kindle Unlimited・Prime Reading）で読んだ本で、支払いはありません。</p>';
@@ -285,12 +286,12 @@
     $('themeBtn').textContent = THEME_LABEL[t];
   }
   let theme = 'auto';
-  try { theme = localStorage.getItem('qc-workbench-theme') || 'auto'; } catch (e) { }
+  try { theme = localStorage.getItem('amazon-order-analyzer-theme') || 'auto'; } catch (e) { }
   if (!THEME_LABEL[theme]) theme = 'auto';
   applyTheme(theme);
   $('themeBtn').addEventListener('click', () => {
     theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto';
-    try { if (theme === 'auto') localStorage.removeItem('qc-workbench-theme'); else localStorage.setItem('qc-workbench-theme', theme); } catch (e) { }
+    try { if (theme === 'auto') localStorage.removeItem('amazon-order-analyzer-theme'); else localStorage.setItem('amazon-order-analyzer-theme', theme); } catch (e) { }
     applyTheme(theme);
   });
 
