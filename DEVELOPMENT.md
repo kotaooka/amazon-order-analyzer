@@ -8,7 +8,7 @@
 index.html             画面（スタイルを含む）。解説は docs/explanation.md から埋め込む
 js/amazon-order.js     読み込みと集計（CSV・ZIP の読み取り、CSV の種類の判定、カテゴリの推定、期間・タイムゾーン別の集計）。Node でも読み込み可
 js/demo.js             「例を入れる」の架空のデータ（Amazon の CSV と同じ見出し）。Node でも読み込み可
-js/app.js              画面処理（読み込み、グラフ、表、明細、テーマ、条件の保存、Service Worker の登録）
+js/app.js              画面処理（読み込み、グラフ、表、明細、条件の保存、Service Worker の登録）
 sw.js                  オフライン用のキャッシュ処理（Service Worker）
 manifest.webmanifest   アプリとして追加するための設定
 og.png                 SNS 共有用の画像（tools/screenshots.py で作る）
@@ -48,7 +48,7 @@ Node 18 以上（ZIP の deflate の展開に `DecompressionStream` を使うた
 - **カテゴリ**：`DEPT`（部門 → 分類）を先に当て、部門が空なら `WORDS`（商品名の正規表現）を上から順に当てます。部門が Electronics でも、商品名がカメラ・オーディオなら先にそちらに分けます
 - **プライム会費**：`PRIME`（月額・年間の会費と時点）。会費が変わったらここと解説・README を直します
 - **入力の保存**：localStorage のキー `amazon-order-analyzer-inputs`。読み書きはすべて try/catch で囲み、保存できない環境でも動きます
-- **テーマ**：localStorage のキー `amazon-order-analyzer-theme`
+- **表示**：ライトの配色だけ（ダークテーマは無い）
 
 ## ツールの使い方
 
@@ -62,7 +62,7 @@ python -m http.server 8765   （リポジトリのルートで起動しておく
 python tools/screenshots.py
 ```
 
-- あわせて SNS 共有用の og.png（1200×630、地の色 #232f3e）をリポジトリのルートに作る
+- あわせて SNS 共有用の og.png（1200×630、濃紺のヘッダー・白い地・年別の棒グラフのカード）をリポジトリのルートに作る
 - 画面に出すのは「例を入れる」の架空のデータだけ。自分の注文履歴を読み込んだ状態では撮らない
 
 ## テストの期待値の計算
