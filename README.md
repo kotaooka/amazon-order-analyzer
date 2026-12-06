@@ -1,17 +1,37 @@
-# Amazon注文履歴アナライザー（amazon-order-analyzer）
+<div align="center">
 
-Amazonの「マイデータをリクエストする」で受け取った注文履歴のデータ（Your Orders.zip）を読み込み、**いつ・何に・いくら使ったか**を集計する Web ツールです。年別・月別の購入額、カテゴリ、リピート購入、高額の買い物、注文する時間帯、プライム会費とKindleの貸出をまとめて出します。
+<img src="icons/icon-512.png" width="112" alt="">
 
-**https://kotaooka.github.io/amazon-order-analyzer/**
+<h1>Amazon注文履歴アナライザー（amazon-order-analyzer）</h1>
+
+<p><b>Amazonの「マイデータをリクエストする」で受け取った注文履歴のデータ（Your Orders.zip）を読み込み、いつ・何に・いくら使ったかを集計する Web ツールです。</b><br>
+年別・月別の購入額、カテゴリ、リピート購入、高額の買い物、注文する時間帯、プライム会費とKindleの貸出をまとめて出します。</p>
+
+<p>
+<a href="https://kotaooka.github.io/amazon-order-analyzer/"><b>Web 版を開く</b></a> ·
+<a href="#注文履歴のzipを受け取る"><b>ZIP を受け取る</b></a> ·
+<a href="#できること"><b>できること</b></a> ·
+<a href="#計算の検証"><b>計算の検証</b></a>
+</p>
+
+<p>
+<a href="https://github.com/kotaooka/amazon-order-analyzer/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/kotaooka/amazon-order-analyzer/test.yml?branch=main&style=flat&label=tests" alt="tests"></a>
+<img src="https://img.shields.io/badge/PWA-offline-1d5c96?style=flat" alt="PWA offline">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/amazon-order-analyzer?style=flat&color=1d5c96" alt="License"></a>
+</p>
+
+<p>
+<img src="docs/screenshots/main.png" width="800" alt="分析の画面（架空のデータ）">
+</p>
+
+<p><sub>スクリーンショットは「例を入れる」で作る架空のデータです。</sub></p>
+
+</div>
 
 インストールは不要で、ブラウザで開くだけで使えます。
 
 - **入力したデータやファイルは、この端末の外に送りません**。ファイルの読み込みと集計はすべてブラウザの中で行います。読み込んだ注文データは保存もしないので、ページを閉じると消えます（保存するのは期間などの表示の条件だけです）
 - 一度開けば**オフラインでも動きます**。スマートフォンやPCにアプリとして追加することもできます。スマートフォンでは、読み込み欄のすぐ下に購入額の集計を表示します
-
-![分析の画面（架空のデータ）](docs/screenshots/main.png)
-
-スクリーンショットは「例を入れる」で作る架空のデータです。
 
 ## 注文履歴のZIPを受け取る
 
